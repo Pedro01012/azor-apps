@@ -114,7 +114,7 @@ window.renderFrame = async t => {
   }
   // app aberto: gravação real
   let F = {o: 0};
-  if (t >= T.open && t < T.modal) F = {clip: 'A', t: seg(t, T.open, T.modal, 8.2, 9.8), o: 1, s: lerp(1.15, 1.02, ease.out(prog(t, T.open, T.open + .8)))};
+  if (t >= T.open && t < T.modal) F = {clip: 'A', t: seg(t, T.open, T.modal, 9.0, 9.9), o: 1, s: lerp(1.15, 1.02, ease.out(prog(t, T.open, T.open + .8)))};
   else if (t >= T.modal && t < T.prog) F = {clip: 'A', t: seg(t, T.modal, T.prog, 10.0, 11.2), o: 1, s: 1.15, ox: 700, oy: 900};
   else if (t >= T.prog && t < T.done) F = {clip: 'A', t: seg(t, T.prog, T.done, 11.5, 15.9), o: 1, s: 1.1, ox: 540, oy: 420};
   else if (t >= T.done && t < T.end) F = {clip: 'A', t: seg(t, T.done, T.end, 16.0, 18.8), o: 1, s: lerp(1.25, 1.05, ease.out(prog(t, T.done, T.done + .8))), ox: 540, oy: 520};
