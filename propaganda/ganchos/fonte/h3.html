@@ -1,0 +1,128 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>AZOR — Gancho: ainda bem que pausei</title></head><body><div id="stage"></div>
+<script type="module">
+import {W, H, stage, background, post, lockup, ring, sparkles, ready, ease, prog, lerp, clamp, hash, sfx, $, el} from '/kit.js';
+import {footLayer, cap, chipx, real, seg, frameURL} from '/hooks.js';
+
+stage(`
+#game{position:absolute;left:0;top:0;width:1080px;height:1920px;z-index:12}
+#ui{position:absolute;inset:0;z-index:30;pointer-events:none}
+#ui .side{position:absolute;right:34px;bottom:420px;display:flex;flex-direction:column;gap:46px;align-items:center;font:600 24px Geist;color:#fff}
+#ui .side div{display:flex;flex-direction:column;align-items:center;gap:8px}
+#ui .side svg{width:64px;height:64px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+#ui .who{position:absolute;left:40px;bottom:250px;font:700 34px Geist;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+#ui .who span{display:block;font:400 28px Geist;margin-top:10px}
+#ui .bar{position:absolute;left:0;right:0;bottom:200px;height:4px;background:rgba(255,255,255,.25)}
+#ui .bar b{position:absolute;left:0;top:0;bottom:0;background:#fff}
+#pause{position:absolute;left:390px;top:810px;width:300px;height:300px;border-radius:50%;background:rgba(0,0,0,.45);z-index:31;display:flex;align-items:center;justify-content:center}
+#pause i{width:34px;height:120px;background:#fff;border-radius:8px;margin:0 18px}
+#sw{position:absolute;inset:0;z-index:35;background:rgba(20,20,26,.0)}
+.card{position:absolute;top:0;width:620px;height:1180px;border-radius:44px;overflow:hidden;background:#111;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.card .lb{position:absolute;left:0;top:-70px;display:flex;align-items:center;gap:16px;font:600 32px Geist;color:#fff}
+.card .lb i{width:52px;height:52px;border-radius:14px;display:block}
+.calc{background:#000;padding:300px 30px 30px;display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.calc b{aspect-ratio:1;border-radius:50%;background:#333;display:flex;align-items:center;justify-content:center;font:500 52px Geist;color:#fff}
+.calc b.o{background:#ff9f0a}.calc .d{grid-column:1/5;text-align:right;font:300 150px Geist;color:#fff;position:absolute;top:110px;right:40px}
+.brw{background:#f2f2f4}.brw .sb{position:absolute;left:40px;right:40px;top:300px;height:90px;border-radius:45px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.brw .lg{position:absolute;left:0;right:0;top:170px;text-align:center;font:700 72px Geist;color:#777}
+.card canvas,.card img{position:absolute;left:0;top:0;width:620px;height:1180px;object-fit:cover}
+`);
+const D = 16.6;
+const T = {pause: 4.0, sw: 4.5, open: 6.3, home: 6.3, modal: 7.9, prog: 9.0, done: 11.0, end: 13.8};
+const gc = el('canvas', '', $('stage')); gc.id = 'game'; gc.width = W; gc.height = H; const g = gc.getContext('2d');
+const ui = el('div', '', $('stage')); ui.id = 'ui';
+const ICO = {heart: '<path d="M32 54 C10 38 4 28 4 19 A13 13 0 0 1 32 13 A13 13 0 0 1 60 19 C60 28 54 38 32 54 Z" fill="#fff"/>',
+  com: '<path d="M8 30 A24 20 0 1 1 22 48 L10 56 L13 44 A20 20 0 0 1 8 30 Z" fill="#fff"/>',
+  share: '<path d="M6 30 L58 8 L44 58 L32 36 Z" fill="#fff"/>'};
+ui.innerHTML = `<div class="side">${[['heart', '48,2 mil'], ['com', '1.204'], ['share', '9.870']].map(([k, n]) => `<div><svg viewBox="0 0 64 64">${ICO[k]}</svg>${n}</div>`).join('')}</div>
+  <div class="who">@azorwrld<span>1v1 no último round com o PC travando…</span></div><div class="bar"><b></b></div>`;
+const pz = el('div', '', $('stage'), '<i></i><i></i>'); pz.id = 'pause';
+const sw = el('div', '', $('stage')); sw.id = 'sw';
+sw.innerHTML = `<div class="card calc" data-k="0"><div class="lb"><i style="background:#ff9f0a"></i>Calculadora</div><div class="d">0</div>${['AC', '±', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+'].map((x, i) => `<b class="${i % 4 === 3 ? 'o' : ''}">${x}</b>`).join('')}</div>
+  <div class="card brw" data-k="1"><div class="lb"><i style="background:#4a8cff"></i>Navegador</div><div class="lg">Pesquisar</div><div class="sb"></div></div>
+  <div class="card" data-k="2"><div class="lb"><i style="background:linear-gradient(135deg,#ff3fc4,#7b5cff)"></i>Reels</div><canvas width="1080" height="1920"></canvas></div>
+  <div class="card" data-k="3"><div class="lb"><img src="/web/assets/Azor_icon.png" style="position:static;width:52px;height:52px;border-radius:14px">AZOR</div><img class="az" src="${frameURL('A', 9.0)}"></div>`;
+const cards = [...sw.querySelectorAll('.card')], cardCv = cards[2].querySelector('canvas').getContext('2d');
+const FL = footLayer(40);
+const C0 = cap('Ainda bem que<br>eu pausei 😌', 150);
+const C1 = cap('Antes do<br>próximo round…', 230);
+const C2 = cap('1 clique.', 230);
+const C3 = cap('Agora sim.<br>Pode dar play.', 230);
+const R = real('Gravação real do AZOR · neste PC · jogo ilustrativo');
+const END = lockup('Mais FPS. Menos delay.').anim(T.end);
+
+sfx(0, 'pad', .5, {d: D, chords: [[52, 59, 62, 66, 71], [55, 62, 66, 69, 74], [60, 64, 67, 71, 76]]});
+[0.9, 1.7, 2.3, 2.9, 3.4].forEach(x => sfx(x, 'tick', .7)); sfx(.2, 'grains', .5, {d: 3.6, rate: 22});
+sfx(T.pause, 'click', 1); sfx(T.sw, 'whoosh', .6, {d: .8}); [4.9, 5.3, 5.7].forEach(x => sfx(x, 'whoosh', .35, {d: .4}));
+sfx(T.open - .1, 'pop', .9); sfx(T.open, 'bloom', .7);
+sfx(T.modal + .8, 'click', 1); sfx(T.prog - .1, 'riser', .7, {d: 1}); sfx(T.prog, 'scan', .6, {d: 2});
+sfx(T.done, 'bloom', 1); sfx(T.done + .1, 'sparkle', .8, {d: 2}); sfx(T.end, 'whoosh', .5, {d: .9}); sfx(T.end + .5, 'tone', 1);
+
+// cena de jogo ilustrativa (FPS despencando e travadas)
+const HOLD = [[1.6, 1.95], [2.7, 3.2], [3.5, 9]];      // trechos congelados (travadas e pausa)
+function gameTime(t) { for (const [a, b] of HOLD) if (t >= a && t < b) return a; return t; }
+function drawGame(t, ctx) {
+  const gt = gameTime(Math.min(t, T.pause)), sway = Math.sin(gt * 2.1) * 14;
+  const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#1b1530'); sky.addColorStop(.5, '#2a2140'); sky.addColorStop(.52, '#151219'); sky.addColorStop(1, '#0b0a0e');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  const hz = 960 + sway * .3;
+  ctx.strokeStyle = 'rgba(255,120,220,.12)'; ctx.lineWidth = 2;
+  for (let i = -12; i <= 12; i++) { ctx.beginPath(); ctx.moveTo(540 + sway, hz); ctx.lineTo(540 + i * 200 + sway * 3, H); ctx.stroke(); }
+  for (let j = 1; j < 14; j++) { const y = hz + Math.pow(j / 14, 2.2) * (H - hz) + (gt * 260 % 60) * (j / 14); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  // paredes
+  ctx.fillStyle = '#231c33'; ctx.fillRect(40 + sway, 620, 260, 360); ctx.fillRect(780 + sway, 560, 300, 420);
+  ctx.fillStyle = '#2e2542'; ctx.fillRect(300 + sway, 760, 120, 220); ctx.fillRect(660 + sway, 740, 120, 240);
+  // inimigo se aproximando
+  const ek = clamp(gt / 3.5), es = lerp(.5, 1.9, ek * ek), ex = 560 + sway + Math.sin(gt * 3) * 40, ey = 980;
+  ctx.fillStyle = '#0a080d'; ctx.beginPath(); ctx.ellipse(ex, ey - 120 * es, 34 * es, 40 * es, 0, 0, 6.283); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(ex - 52 * es, ey - 82 * es, 104 * es, 160 * es, 30 * es); ctx.fill();
+  ctx.fillStyle = 'rgba(255,60,90,.9)'; ctx.beginPath(); ctx.arc(ex + 12 * es, ey - 126 * es, 5 * es, 0, 6.283); ctx.fill();
+  // arma em primeira pessoa
+  ctx.fillStyle = '#121016'; ctx.beginPath(); ctx.moveTo(1080, 1500); ctx.lineTo(760 + sway, 1260); ctx.lineTo(700 + sway, 1300); ctx.lineTo(980, 1920); ctx.lineTo(1080, 1920); ctx.fill();
+  ctx.fillStyle = '#2a2433'; ctx.fillRect(720 + sway, 1250, 90, 26);
+  // mira
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([dx, dy]) => { ctx.beginPath(); ctx.moveTo(540 + dx * 14, 960 + dy * 14); ctx.lineTo(540 + dx * 38, 960 + dy * 38); ctx.stroke(); });
+  // HUD
+  const fps = Math.round(lerp(144, 31, ease.in(clamp(gt / 3.4))) + (hash(Math.floor(gt * 8)) - .5) * 8);
+  ctx.font = '700 44px GeistMono'; ctx.fillStyle = fps < 60 ? '#ff4d6d' : '#7dffb0'; ctx.fillText(`${fps} FPS`, 50, 360);
+  ctx.font = '600 32px GeistMono'; ctx.fillStyle = gt > 1.5 ? '#ffb02e' : '#cfd'; ctx.fillText(`PING ${Math.round(lerp(28, 190, clamp(gt / 3)))} ms`, 50, 410);
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(50, 1680, 420, 26); ctx.fillStyle = '#ff4d6d'; ctx.fillRect(50, 1680, 420 * lerp(.6, .18, clamp(gt / 3.4)), 26);
+  ctx.font = '700 34px Geist'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText('ÚLTIMO ROUND · 1v1', 540, 520); ctx.textAlign = 'left';
+}
+
+window.renderFrame = async t => {
+  background(t, {mood: .5});
+  const inGame = t < T.sw + .1;
+  gc.style.visibility = inGame ? 'visible' : 'hidden'; ui.style.visibility = inGame ? 'visible' : 'hidden';
+  if (inGame) { drawGame(t, g); ui.querySelector('.bar b').style.width = clamp(gameTime(Math.min(t, T.pause)) / 7) * 100 + '%'; }
+  const pk = prog(t, T.pause, T.pause + .15); pz.style.visibility = t >= T.pause && t < T.sw + .1 ? 'visible' : 'hidden'; pz.style.transform = `scale(${lerp(1.3, 1, ease.out(pk))})`;
+  // troca de apps
+  const sv = t >= T.sw && t < T.open + .5; sw.style.visibility = sv ? 'visible' : 'hidden';
+  if (sv) {
+    drawGame(t, cardCv);
+    const shrink = ease.out(prog(t, T.sw, T.sw + .5));                 // o reel vira card
+    const scroll = ease.io(prog(t, T.sw + .6, T.open - .6));            // desliza até o AZOR
+    const open = ease.in(prog(t, T.open - .45, T.open));                 // abre o AZOR
+    sw.style.background = `rgba(18,17,22,${shrink})`;
+    cards.forEach((c, i) => {
+      let x = 230 + (i - 2) * 680 - scroll * 680, y = 370, s = 1;
+      if (i === 2) { s = lerp(1.742, 1, shrink); x = lerp(0, 230, shrink) - scroll * 680; y = lerp(0, 370, shrink); }
+      if (i === 3) { s = lerp(1, 1.742, open); x = lerp(230 + 680 - scroll * 680, 0, open); y = lerp(370, 0, open); }
+      c.style.left = '0px'; c.style.transformOrigin = '0 0'; c.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+      c.style.borderRadius = (i === 2 ? lerp(0, 44, shrink) : i === 3 ? lerp(44, 0, open) : 44) + 'px';
+      c.querySelector('.lb').style.opacity = i === 2 ? shrink : i === 3 ? 1 - open : 1;
+    });
+  }
+  // app aberto: gravação real
+  let F = {o: 0};
+  if (t >= T.open && t < T.modal) F = {clip: 'A', t: seg(t, T.open, T.modal, 8.2, 9.8), o: 1, s: lerp(1.15, 1.02, ease.out(prog(t, T.open, T.open + .8)))};
+  else if (t >= T.modal && t < T.prog) F = {clip: 'A', t: seg(t, T.modal, T.prog, 10.0, 11.2), o: 1, s: 1.15, ox: 700, oy: 900};
+  else if (t >= T.prog && t < T.done) F = {clip: 'A', t: seg(t, T.prog, T.done, 11.5, 15.9), o: 1, s: 1.1, ox: 540, oy: 420};
+  else if (t >= T.done && t < T.end) F = {clip: 'A', t: seg(t, T.done, T.end, 16.0, 18.8), o: 1, s: lerp(1.25, 1.05, ease.out(prog(t, T.done, T.done + .8))), ox: 540, oy: 520};
+  await FL.set(F);
+  C0.anim(t, .15, T.open, {pop: false}); C1.anim(t, T.open + .2, T.modal); C2.anim(t, T.modal + .1, T.prog); C3.anim(t, T.done + .2, T.end);
+  R.anim(t, T.open + .3, T.end);
+  END(t);
+  post(t, {fade: Math.max(1 - ease.out(prog(t, 0, .2)), ease.io(prog(t, T.end - .3, T.end)) * (t < T.end ? 1 : 0)), flash: .45 * (1 - prog(t, T.done, T.done + .4)) * (t >= T.done ? 1 : 0)});
+};
+window.ready = async () => { await ready(); return {D}; };
+</script></body></html>

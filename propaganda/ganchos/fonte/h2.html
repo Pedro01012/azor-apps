@@ -1,0 +1,63 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>AZOR — Gancho: o que é isso</title></head><body><div id="stage"></div>
+<script type="module">
+import {W, H, stage, background, post, lockup, ring, sparkles, ready, ease, prog, lerp, clamp, hash, sfx, $, el} from '/kit.js';
+import {footLayer, cap, snap, chipx, real, seg} from '/hooks.js';
+
+stage(`#smoke{position:absolute;inset:0;z-index:86;pointer-events:none}`);
+const D = 15.8;
+const T = {smoke: 3.4, rev: 5.0, tour: 7.6, click: 11.8, end: 13.0};
+const FL = footLayer(20);
+const sm = el('canvas', '', $('stage')); sm.id = 'smoke'; sm.width = W; sm.height = H; const sg = sm.getContext('2d');
+// nuvem de fumaça pré-desenhada
+const PUFF = (() => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  for (let i = 0; i < 220; i++) { const a = hash(i * 1.7) * 6.283, d = Math.pow(hash(i * 4.9), .7) * 190, x = 256 + Math.cos(a) * d, y = 256 + Math.sin(a) * d * .8, r = 18 + hash(i + 3) * 70;
+    const al = .05 + hash(i * 8.3) * .12, sh = 210 + hash(i * 2.1) * 40 | 0;
+    const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, `rgba(${sh},${sh},${sh + 8},${al})`); rg.addColorStop(1, `rgba(${sh},${sh},${sh + 8},0)`); g.fillStyle = rg; g.fillRect(0, 0, 512, 512); }
+  return c; })();
+const PUFFS = Array.from({length: 90}, (_, i) => ({x: hash(i * 3.3) * W, d: hash(i * 7.1) * 1.2, s: .9 + hash(i * 2.2) * 1.6, w: (hash(i * 5.5) - .5) * 160, r: hash(i) * 6.28}));
+const SN = snap('O QUE É ISSO 😳', 1180);
+const C1 = cap('É o AZOR.', 250);
+const C2 = cap('108 ajustes<br>em 19 segundos', 250);
+const TOUR = [['Raio-X do PC', 1.7], ['Modo Turbo', 3.6], ['Jogos', 4.3], ['Hardware e BIOS', 6.9], ['Boost Extremo', 10.2]];
+const TC = TOUR.map(([s]) => chipx(s, 1580));
+const C3 = cap('Mais FPS, menos delay<br>e Windows leve.', 250);
+const C4 = cap('Em 1 clique.', 250);
+const R = real('Gravação real do AZOR · neste PC');
+const END = lockup('Mais FPS. Menos delay.').anim(T.end);
+
+sfx(0, 'pad', .55, {d: D, chords: [[55, 62, 66, 69, 74], [57, 64, 67, 71, 76], [60, 64, 67, 71, 76]]});
+sfx(.1, 'scan', .7, {d: 3.2}); sfx(.4, 'grains', .5, {d: 3, rate: 30});
+sfx(T.smoke - .2, 'suck', .5, {d: 1.6}); sfx(T.smoke + .4, 'air', 1); sfx(T.smoke + .9, 'air', .8);
+sfx(T.rev, 'bloom', 1); sfx(T.rev + .1, 'sparkle', .7, {d: 1.8});
+TOUR.forEach((_, i) => sfx(T.tour + i * .8, 'tick', .9)); sfx(T.click, 'click', 1); sfx(T.click + .05, 'pop', .8);
+sfx(T.end, 'whoosh', .5, {d: .9}); sfx(T.end + .5, 'tone', 1);
+
+window.renderFrame = async t => {
+  sg.clearRect(0, 0, W, H);
+  background(t, {mood: .6});
+  // câmera "na mão" filmando a tela
+  const shake = t < T.rev ? 1 : .25, sx = (Math.sin(t * 3.1) + Math.sin(t * 7.3) * .4) * 6 * shake, sy = (Math.cos(t * 2.6) + Math.sin(t * 5.9) * .4) * 6 * shake;
+  let F = {o: 0};
+  if (t < T.rev) F = {clip: 'A', t: seg(t, 0, T.rev, 11.5, 15.9), o: 1, s: lerp(1.75, 1.95, prog(t, 0, T.rev)), ox: 540, oy: 440, x: sx, y: sy};
+  else if (t < T.tour) F = {clip: 'A', t: seg(t, T.rev, T.tour, 16.0, 18.6), o: 1, s: lerp(1.3, 1.05, ease.out(prog(t, T.rev, T.rev + 1.2))), ox: 540, oy: 560, x: sx, y: sy};
+  else if (t < T.click) { const i = Math.min(4, Math.floor((t - T.tour) / .84)), lt = (t - T.tour) - i * .84;
+    F = {clip: 'A', t: TOUR[i][1] + lt * .5, o: 1, s: 1.12 - .08 * ease.out(clamp(lt / .3)), ox: 540, oy: 545}; }
+  else if (t < T.end) F = {clip: 'B', t: seg(t, T.click, T.end, .3, 1.5), o: 1, s: 1.05, ox: 540, oy: 545};
+  await FL.set(F);
+  // fumaça subindo e tomando a tela
+  const k = prog(t, T.smoke - .4, T.rev + 1.4);
+  if (k > 0 && k < 1) { sg.save();
+    PUFFS.forEach(p => { const kk = clamp((k - p.d * .25) / .75); if (kk <= 0) return;
+      const y = lerp(H + 300, -200, ease.out(kk)) + p.d * 300, sz = 512 * p.s * lerp(.8, 2.6, kk);
+      sg.globalAlpha = Math.min(1, Math.sin(Math.PI * clamp(kk * 1.05)) * 1.3); sg.translate(p.x + p.w * kk, y); sg.rotate(p.r + kk * .8); sg.drawImage(PUFF, -sz / 2, -sz / 2, sz, sz); sg.setTransform(1, 0, 0, 1, 0, 0); });
+    const cover = Math.sin(Math.PI * prog(t, T.smoke + .3, T.rev + .9));
+    sg.globalAlpha = 1; sg.fillStyle = `rgba(214,212,220,${.75 * cover})`; sg.fillRect(0, 0, W, H); sg.restore(); }
+  SN.anim(t, .2, T.smoke + .8);
+  C1.anim(t, T.rev + .3, T.rev + 1.4); C2.anim(t, T.rev + 1.4, T.tour);
+  TC.forEach((c, i) => c.anim(t, T.tour + i * .84, T.tour + i * .84 + .84)); C3.anim(t, T.tour + .1, T.tour + 2.4); C4.anim(t, T.tour + 2.4, T.end);
+  R.anim(t, T.rev + .3, T.end);
+  END(t);
+  post(t, {fade: Math.max(1 - ease.out(prog(t, 0, .25)), ease.io(prog(t, T.end - .3, T.end)) * (t < T.end ? 1 : 0)), flash: .25 * (1 - prog(t, T.click, T.click + .3)) * (t >= T.click ? 1 : 0)});
+};
+window.ready = async () => { await ready(); return {D}; };
+</script></body></html>

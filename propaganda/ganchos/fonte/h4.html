@@ -1,0 +1,65 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>AZOR — Gancho: pergunta</title></head><body><div id="stage"></div>
+<script type="module">
+import {W, H, stage, background, post, lockup, ring, sparkles, ready, ease, prog, lerp, clamp, sfx, $, el} from '/kit.js';
+import {frameURL, real} from '/hooks.js';
+
+stage(`
+#pip{position:absolute;left:90px;top:300px;width:900px;height:908px;border-radius:40px;overflow:hidden;z-index:20;
+  box-shadow:0 0 0 3px rgba(255,255,255,.1),0 40px 100px rgba(0,0,0,.6)}
+#pip img{position:absolute;left:0;top:0;width:900px;height:908px;transform-origin:50% 50%}
+#w{position:absolute;left:50px;right:50px;top:1330px;text-align:center;font:700 92px/1.08 Geist;letter-spacing:-.03em;color:#fff;z-index:60;
+  -webkit-text-stroke:14px #000;paint-order:stroke fill}
+#w b{color:#ff5fd2;font-weight:700}
+#q{position:absolute;left:60px;right:60px;top:150px;text-align:center;font:600 40px/1.2 Geist;color:rgba(247,243,250,.85);z-index:60}
+#q i{display:inline-block;width:12px;height:12px;border-radius:50%;background:#ff3fc4;margin-right:14px;vertical-align:5px}
+`);
+const CH = {
+  s1: [['Por que o seu PC', 0], ['<b>trava</b> no meio', 0], ['do jogo,', 0], ['mesmo com', 0], ['peça <b>boa</b>?', 0]],
+  s2: [['Não é a', 0], ['placa de vídeo.', 0], ['E não é o', 0], ['processador.', 0]],
+  s3: [['Neste PC, o', 0], ['Raio-X do AZOR', 0], ['deu nota', 0], ['<b>47</b>/100.', 0]],
+  s4: [['O Windows vem', 0], ['pronto para', 0], ['<b>qualquer</b>', 0], ['computador.', 0], ['Não para', 0], ['o <b>seu</b>.', 0]],
+  s5: [['O AZOR ajusta', 0], ['o desempenho,', 0], ['tira do boot', 0], ['o que pesa', 0], ['e limpa o disco.', 0], ['Em <b>1 clique</b>.', 0], ['E tudo tem', 0], ['<b>desfazer</b>.', 0]],
+  s6: [['Aqui foram', 0], ['<b>108</b> ajustes', 0], ['em <b>19</b> segundos.', 0]],
+  s7: [['Link na <b>bio</b>.', 0]],
+};
+// trecho da gravação para cada parte: [início, fim, zoom, ox, oy]
+const CLIP = {s1: [11.6, 15.6, 1.5, 540, 440], s2: [6.5, 7.9, 1.15, 540, 400], s3: [1.5, 2.45, 2.0, 140, 230], s4: [3.0, 5.4, 1.1, 540, 545],
+  s5: [10.0, 15.8, 1.05, 540, 545], s6: [16.0, 18.8, 1.2, 540, 600], s7: [18.8, 20.2, 1.05, 540, 545]};
+let TL, S = {}, D = 30, CUES = [];
+const pip = el('div', '', $('stage'), '<img>'); pip.id = 'pip'; const pimg = pip.querySelector('img');
+const w = el('div', '', $('stage')); w.id = 'w';
+const q = el('div', '', $('stage'), '<i></i>Por que o PC trava mesmo com peça boa?'); q.id = 'q';
+const R = real('Gravação real do AZOR · neste PC'); R.style.bottom = '110px';
+let END;
+async function load(u) { if (pimg.dataset.u === u) return; pimg.dataset.u = u; pimg.src = u; try { await pimg.decode(); } catch (e) {} }
+
+window.renderFrame = async t => {
+  background(t, {mood: .7});
+  // legenda: um pedaço por vez, no ritmo da voz
+  const cue = CUES.find(c => t >= c.a && t < c.b);
+  w.style.visibility = cue ? 'visible' : 'hidden';
+  if (cue) { w.innerHTML = cue.html; const k = ease.back(prog(t, cue.a, cue.a + .14)); w.style.transform = `scale(${lerp(.86, 1, k)})`; }
+  // vídeo pequeno
+  const seg = TL.segs.find((x, i) => t >= x.start - .15 && (i + 1 === TL.segs.length || t < TL.segs[i + 1].start - .15)) || TL.segs[0];
+  const c = CLIP[seg.k], k = clamp((t - seg.start) / Math.max(.5, seg.dur + .35));
+  const endT = S.s7.start + S.s7.dur + .5;
+  pip.style.visibility = t < endT ? 'visible' : 'hidden';
+  if (t < endT) { await load(frameURL('A', lerp(c[0], c[1], k))); pimg.style.transformOrigin = `${c[3] * 900 / 1080}px ${c[4] * 908 / 1090}px`;
+    const punch = 1 + .06 * (1 - ease.out(clamp((t - seg.start + .15) / .35)));
+    pimg.style.transform = `scale(${lerp(c[2], c[2] * 1.06, k) * punch})`; }
+  q.style.opacity = t > S.s2.start - .1 && t < S.s5.start ? .95 : 0;
+  R.anim(t, S.s2.start, endT);
+  END(t);
+  post(t, {fade: Math.max(1 - ease.out(prog(t, 0, .2)), ease.io(prog(t, endT - .3, endT)) * (t < endT ? 1 : 0))});
+};
+window.ready = async () => {
+  TL = await (await fetch('/vo/h4.json')).json(); TL.segs.forEach(x => S[x.k] = x); D = TL.D;
+  TL.segs.forEach(sg => { const ch = CH[sg.k], L = ch.map(([h]) => h.replace(/<[^>]+>/g, '').length + 4), tot = L.reduce((a, b) => a + b, 0);
+    let a = sg.start; ch.forEach(([h], i) => { const d = sg.dur * L[i] / tot; CUES.push({a, b: i + 1 === ch.length ? a + d + .3 : a + d, html: h}); a += d; }); });
+  END = lockup('Mais FPS. Menos delay.').anim(S.s7.start + S.s7.dur + .5);
+  sfx(0, 'pad', .35, {d: D, chords: [[57, 64, 67, 71, 76], [55, 62, 66, 69, 74], [60, 64, 67, 71, 76]]});
+  TL.segs.forEach(x => sfx(x.start - .12, 'tick', .35));
+  sfx(S.s6.start, 'sparkle', .4, {d: 1.6}); sfx(S.s7.start + S.s7.dur + .5, 'tone', .9);
+  await ready(); return {D};
+};
+</script></body></html>

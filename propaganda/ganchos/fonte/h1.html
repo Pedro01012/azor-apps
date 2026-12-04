@@ -1,0 +1,64 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>AZOR — Gancho: mergulho</title></head><body><div id="stage"></div>
+<script type="module">
+import {W, H, stage, background, post, lockup, ring, sparkles, ready, keys, ease, prog, lerp, clamp, hash, sfx, $, el} from '/kit.js';
+import {pcSVG, pcUpdate} from '/pc2d.js';
+import {footLayer, cap, chipx, real, seg} from '/hooks.js';
+
+const {fx} = stage(`#light{position:absolute;inset:0;z-index:40;pointer-events:none}`);
+const D = 18.6;
+const T = {dive: 2.7, dark: 3.5, open: 3.6, tour: 5.3, modal: 9.3, prog: 10.6, done: 13.4, end: 15.8};
+const cam = el('div', 'cam'); cam.style.zIndex = 10; cam.innerHTML = pcSVG();
+const svg = cam.querySelector('svg'); svg.style.position = 'absolute'; svg.style.transformOrigin = '0 0';
+const FL = footLayer(20);
+const light = el('canvas', '', $('stage')); light.id = 'light'; light.width = W; light.height = H; const lg = light.getContext('2d');
+const C1 = cap('Fui ver por que<br>meu PC tava lento', 300);
+const C2 = cap('Achei 👀', 230);
+const TOUR = [['Raio-X do PC', 1.7], ['Modo Turbo', 3.6], ['Jogos', 4.3], ['Mouse', 5.9], ['Hardware e BIOS', 6.9]];
+const TC = TOUR.map(([s]) => chipx(s, 1580));
+const C3 = cap('1 clique.', 230);
+const C4 = cap('Boost em<br>andamento…', 230);
+const C5 = cap('108 ajustes<br>em 19 segundos.', 230);
+const R = real('Gravação real do AZOR · neste PC');
+const END = lockup('Mais FPS. Menos delay.').anim(T.end);
+
+sfx(0, 'pad', .6, {d: D, chords: [[57, 64, 67, 71, 76], [55, 62, 66, 69, 74], [60, 64, 67, 71, 76]]});
+sfx(.2, 'air', .8); sfx(.9, 'riser', .9, {d: 1.8}); sfx(T.dive - .4, 'whoosh', 1, {d: 1.0}); sfx(T.dive, 'suck', .6, {d: .7});
+sfx(T.open - .1, 'bloom', .9); sfx(T.open + .1, 'sparkle', .6, {d: 1.6});
+TOUR.forEach((_, i) => sfx(T.tour + i * .8, 'tick', .9)); sfx(T.tour + .05, 'whoosh', .4, {d: .5});
+sfx(T.modal + .9, 'click', 1); sfx(T.modal + .95, 'pop', .8); sfx(T.prog - .1, 'riser', .7, {d: 1.2}); sfx(T.prog, 'scan', .6, {d: 2.6});
+sfx(T.done, 'bloom', 1); sfx(T.done + .1, 'sparkle', .8, {d: 2}); sfx(T.end, 'whoosh', .5, {d: .9}); sfx(T.end + .5, 'tone', 1);
+
+window.renderFrame = async t => {
+  fx.clearRect(0, 0, W, H); lg.clearRect(0, 0, W, H);
+  background(t, {mood: .6});
+  // 1) mergulho para dentro da ventoinha traseira
+  const dk = prog(t, 0, T.dive), z = 1.15 * Math.pow(48, ease.in(dk)), cx = lerp(400, 310, ease.io(clamp(dk * 1.3))), cy = lerp(500, 300, ease.io(clamp(dk * 1.3)));
+  cam.style.visibility = t < T.dive + .05 ? 'visible' : 'hidden';
+  svg.style.transform = `translate(${540 - cx * z}px,${960 - cy * z}px) scale(${z}) rotate(${Math.sin(t * 1.7) * .6 * dk}deg)`;
+  svg.style.filter = dk > .7 ? `blur(${((dk - .7) * 18).toFixed(1)}px)` : 'none';
+  pcUpdate(svg, {power: .35, ang: t * 9, blur: .6, t});
+  // 2) escuro → um ponto de luz que cresce
+  const lk = prog(t, T.dive + .25, T.open + .5);
+  if (t > T.dive && t < T.open + .9) { lg.fillStyle = `rgba(0,0,0,${1 - ease.in(prog(t, T.open + .2, T.open + .8))})`; lg.fillRect(0, 0, W, H);
+    const r = lerp(4, 1400, ease.in(lk)), g = lg.createRadialGradient(540, 900, 0, 540, 900, r);
+    g.addColorStop(0, 'rgba(255,240,252,1)'); g.addColorStop(.35, 'rgba(255,120,220,.85)'); g.addColorStop(1, 'rgba(255,47,200,0)');
+    lg.fillStyle = g; lg.globalAlpha = clamp(prog(t, T.dive + .2, T.dive + .5)) * (1 - prog(t, T.open + .3, T.open + .9)); lg.fillRect(0, 0, W, H); lg.globalAlpha = 1; }
+  // 3) a luz vira o botão BOOST do app de verdade
+  let F = {o: 0};
+  if (t >= T.open && t < T.tour) F = {clip: 'A', t: seg(t, T.open, T.tour, .2, 1.4), o: 1, s: lerp(3.6, 1.05, ease.out(prog(t, T.open, T.open + 1.3))), ox: 540, oy: 490};
+  else if (t >= T.tour && t < T.modal) { const i = Math.min(4, Math.floor((t - T.tour) / .8)), lt = (t - T.tour) - i * .8;
+    F = {clip: 'A', t: TOUR[i][1] + lt * .5, o: 1, s: 1.12 - .08 * ease.out(clamp(lt / .3)), ox: 540, oy: 545}; }
+  else if (t >= T.modal && t < T.prog) F = {clip: 'A', t: seg(t, T.modal, T.prog, 9.6, 11.2), o: 1, s: lerp(1.05, 1.2, ease.io(prog(t, T.modal + .4, T.modal + 1.0))), ox: 700, oy: 900};
+  else if (t >= T.prog && t < T.done) F = {clip: 'A', t: seg(t, T.prog, T.done, 11.5, 15.9), o: 1, s: lerp(1.0, 1.15, prog(t, T.prog, T.done)), ox: 540, oy: 420};
+  else if (t >= T.done && t < T.end) F = {clip: 'A', t: seg(t, T.done, T.end, 16.0, 18.4), o: 1, s: lerp(1.25, 1.05, ease.out(prog(t, T.done, T.done + .8))), ox: 540, oy: 500};
+  await FL.set(F);
+  if (t >= T.done && t < T.done + 1.6) { sparkles(fx, t, T.done, 540, 900, {n: 30, spread: 460, dur: 1.5, seed: 3}); ring(fx, 540, 900, prog(t, T.done, T.done + 1.2), {r1: 900}); }
+  // textos
+  C1.anim(t, .25, T.dive - .1); C2.anim(t, T.open + .6, T.tour);
+  TC.forEach((c, i) => c.anim(t, T.tour + i * .8, T.tour + i * .8 + .8)); C3.anim(t, T.modal + .1, T.prog); C4.anim(t, T.prog + .1, T.done, {pop: false}); C5.anim(t, T.done + .2, T.end);
+  R.anim(t, T.open + .6, T.end);
+  END(t);
+  post(t, {fade: Math.max(1 - ease.out(prog(t, 0, .3)), ease.io(prog(t, T.end - .3, T.end)) * (t < T.end ? 1 : 0)), flash: Math.max(.5 * (1 - prog(t, T.done, T.done + .4)) * (t >= T.done ? 1 : 0), 0)});
+};
+window.ready = async () => { await ready(); return {D}; };
+</script></body></html>
